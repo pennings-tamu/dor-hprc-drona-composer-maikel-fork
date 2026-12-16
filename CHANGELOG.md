@@ -13,6 +13,12 @@ says what environments can rely on and has its own changelog in [ENV_API_CHANGEL
 
 ## [Unreleased]
 
+### Security
+- HTML from environments (`staticText` cards with `allowHtml`, `dynamicTable` columns with `html: true`) is now
+  cleaned with DOMPurify: scripts, event handlers, iframes and `javascript:` links are removed; markup, styles,
+  links and `data-drona-*` buttons stay. A site whose own environments still need inline scripts can add
+  `sanitize_html: false` to `config.yml`.
+
 ### Fixed
 - Tutorial: the WordCount example shows Rerun and Recreate again; its Manage page follows the order of the other
   environments. It now requires environment API 2.3.
