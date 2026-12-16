@@ -56,12 +56,10 @@ def resolve_retriever_timeout(config):
         )
     return timeout
 
-def resolve_env_import_enabled(config):
-    """Whether users may import environments from env_repo_github: `env_import_enabled`
-    in config.yml (missing = true, for config.yml files from before this setting).
-    An empty env_repo_github also disables import, since there is nothing to import from.
-    An unrecognized value stops the app with a clear error."""
-    value = config.get('env_import_enabled', True)
+def config_bool(config, key, default=True):
+    """A true/false setting from config.yml (also yes/no, on/off, 1/0); missing = default.
+    An unrecognized value stops the app with an error naming the setting."""
+    value = config.get(key, default)
     if isinstance(value, str):
         normalized = value.strip().lower()
         if normalized in ('true', 'yes', 'on', '1'):
@@ -71,14 +69,28 @@ def resolve_env_import_enabled(config):
     elif isinstance(value, int):
         value = bool(value)
     if not isinstance(value, bool):
-        raise ValueError(f"env_import_enabled must be true or false, got {value!r}")
-    return value and bool(config.get('env_repo_github'))
+        raise ValueError(f"{key} must be true or false, got {value!r}")
+    return value
+
+def resolve_sanitize_html(config):
+    """Whether HTML from environments (allowHtml cards, html table columns) is cleaned with DOMPurify:
+    `sanitize_html` in config.yml, not in the template (missing = true). false is only for sites whose own
+    environments still need inline scripts or event handlers."""
+    return config_bool(config, 'sanitize_html')
+
+def resolve_env_import_enabled(config):
+    """Whether users may import environments from env_repo_github: `env_import_enabled`
+    in config.yml (missing = true, for config.yml files from before this setting).
+    An empty env_repo_github also disables import, since there is nothing to import from.
+    An unrecognized value stops the app with a clear error."""
+    return config_bool(config, 'env_import_enabled') and bool(config.get('env_repo_github'))
 
 config_data = load_config()
 config = config_data.get(env, config_data.get('local', config_data['production']))
 app.config.update(config)
 app.config['retriever_timeout'] = resolve_retriever_timeout(app.config)
 app.config['env_import_enabled'] = resolve_env_import_enabled(app.config)
+app.config['sanitize_html'] = resolve_sanitize_html(app.config)
 app.config['user'] = os.environ['USER']
 app.config['drona_root'] = get_drona_root()
 

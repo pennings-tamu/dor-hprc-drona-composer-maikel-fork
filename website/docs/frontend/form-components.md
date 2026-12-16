@@ -686,7 +686,7 @@ A table that works like a `dynamicSelect`: its rows come from a retriever script
 - `label` (string, optional) - Display label for the field
 - `retriever - Path to the script that retrieves the rows` (string) - 
 - `retrieverParams` (Object, optional) - Parameters passed to the script as environment variables, values with $ prefix will be replaced with form values
-- `columns` (Array, optional) - Header names or objects `{ title?, align?: "left"|"right", sortable?: boolean (default true), width?, html?: boolean }`. When the retriever returns `columns` these refine them by position; otherwise they define the columns (legacy form: objects with `key` read that row key).
+- `columns` (Array, optional) - Header names or objects `{ title?, align?: "left"|"right", sortable?: boolean (default true), width?, html?: boolean }` (`html` cells are cleaned like `allowHtml` cards). When the retriever returns `columns` these refine them by position; otherwise they define the columns (legacy form: objects with `key` read that row key).
 - `value` (Object, optional) - Default/initial selected row (object with value and label)
 - `options` (Array, optional) - Initial rows, may be overridden by retriever
 - `searchable=true` (boolean, optional) - Show a search box that filters rows across all columns
@@ -1133,7 +1133,7 @@ Displays static or dynamically fetched text content. Can show plain text or HTML
 - `isDynamic=false` (boolean, optional) - Whether content should be fetched from a script retriever
 - `retriever` (string, optional) - Path to the script file that will generate dynamic content
 - `retrieverParams` (Object, optional) - Parameters passed to the script as environment variables, values with $ prefix will be replaced with form values
-- `allowHtml=false` (boolean, optional) - Whether to render content as HTML using dangerouslySetInnerHTML. A `<details>` the user opened or closed keeps that state when a refresh replaces the HTML (matched by `id`, else by its `<summary>` text)
+- `allowHtml=false` (boolean, optional) - Whether to render content as HTML using dangerouslySetInnerHTML. A `<details>` the user opened or closed keeps that state when a refresh replaces the HTML (matched by `id`, else by its `<summary>` text). The HTML is cleaned like the JSON path (no scripts, event handlers or iframes) unless the site sets [`sanitize_html: false`](../overview/installation)
 - `showRefreshButton=false` (boolean, optional) - Whether to show a manual refresh button for dynamic content
 - `refreshInterval` (number, optional) - Auto-refresh interval in seconds. Paused while the browser tab is hidden; a poll is skipped if the previous one is still running. A failed poll keeps the previous content with an inline "Refresh failed" note, and only raises the global error after several failures in a row.
 - `refreshWhile` (string, optional) - Condition (same syntax as `condition`); auto-refresh only runs while it is true, with one final refresh when it turns false, e.g. "!drona_status.DONE"
