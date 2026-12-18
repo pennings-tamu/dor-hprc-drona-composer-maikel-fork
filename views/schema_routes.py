@@ -24,6 +24,13 @@ from . import downloads, services
 retriever_error_logger = Logger(os.path.join(
     os.path.dirname(os.getenv('LOG_DIRECTORY', 'logs/drona_log')), 'retriever_errors'))
 
+# After the kill, wait this long for a timed-out script's output pipes to close. They stay open when a
+# process hangs on storage (it ignores SIGKILL) or has detached itself; waiting for it would block the worker.
+KILL_GRACE_SECONDS = 2
+
+# Remote $ref files in a schema: the longest the server may be silent.
+REMOTE_REF_TIMEOUT_SECONDS = 10
+
 def _log_retriever_failure(kind, script, duration, env_vars, message):
     params = {k: v for k, v in (env_vars or {}).items() if k not in ('DRONA_ENV_DIR', 'DRONA_ENV_NAME')}
     retriever_error_logger.log(json.dumps({
@@ -161,9 +168,14 @@ def execute_script(
             os.killpg(proc.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        proc.communicate()
-        _log_retriever_failure('timeout', retriever_path, time.monotonic() - start, env_vars,
-                               f"exceeded {timeout}s")
+        message = f"exceeded {timeout}s"
+        try:
+            proc.communicate(timeout=KILL_GRACE_SECONDS)
+        except subprocess.TimeoutExpired:
+            proc.stdout.close()
+            proc.stderr.close()
+            message += "; a process it started is still running after the kill"
+        _log_retriever_failure('timeout', retriever_path, time.monotonic() - start, env_vars, message)
         raise APIError(
             f"The {script_type.lower()} script timed out after {timeout}s",
             status_code=504,
@@ -250,7 +262,7 @@ def _make_schema_loader(env_dir):
             with open(unquote(parsed.path), encoding="utf-8") as content:
                 raw = content.read()
         else:
-            with urlopen(uri) as content:
+            with urlopen(uri, timeout=REMOTE_REF_TIMEOUT_SECONDS) as content:
                 raw = content.read().decode("utf-8")
         raw = Template(raw).safe_substitute(DRONA_RUNTIME_DIR=get_runtime_dir(), DRONA_ENV_DIR=env_dir)
         return json.loads(raw, **kwargs)
