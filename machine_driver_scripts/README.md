@@ -59,7 +59,7 @@ SIGTERM to the guard) ends the driver and everything it started: SIGTERM first, 
 `views/guard.py`: 600 s of run time, 60 s of CPU time and 1024 MB of memory.
 
 The guard adds JSON lines to `logs/driver_usage`: one when a driver ends (`"kind": "end"`), and one when it reaches 80%
-of a limit (`near`) or goes over it (`over`). `memory_mb` is the highest value so far. To see what would be stopped:
+of a limit (`near`) or goes over it (`over`). Over a limit, the user also sees a warning below the driver's output. `memory_mb` is the highest value so far. To see what would be stopped:
 
 ```bash
 grep '"over"' logs/driver_usage

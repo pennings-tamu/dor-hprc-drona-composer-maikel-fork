@@ -14,6 +14,7 @@ With --report-fd the reason is written there as JSON: {"limit": "memory_mb", "va
 
 With --report-only 1 nothing is limited or stopped. The file descriptor then gets a JSON line when the command reaches
 80% of a limit ("near"), goes over it ("over") and ends ("end"), with what it used so far and the fields of --tag.
+Going over a limit also gives a warning in the command's output.
 
 It starts for every retriever call, so it avoids imports that are slow to load (argparse, json, random).
 """
@@ -271,12 +272,20 @@ def watch(args):
     find = find_children()
     used = {"run_time": 0, "cpu_time": 0, "memory_mb": 0}
     reported = {}
+    warnings = []
 
     def report(kind, **fields):
         line = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind}
         line.update(json.loads(args.tag or "{}"), **fields)
         line.update({name: round(value, 1) for name, value in used.items()})
         os.write(args.report_fd, (json.dumps(line) + "\n").encode())
+
+    def warn():
+        """Below the command's own output, so that a progress bar stays whole."""
+        if warnings:
+            text = "\n[Drona] Warning: this script %s.\nThis is only a warning, nothing was stopped. Run heavy work in a job.\n"
+            os.write(1, (text % " and ".join(warnings)).encode())
+            warnings.clear()
 
     def measure():
         pids = descendants(find)
@@ -289,6 +298,8 @@ def watch(args):
             if kind and reported.get(name) not in (kind, "over"):
                 reported[name] = kind
                 report(kind, limit=name, value=limit)
+                if kind == "over":
+                    warnings.append(reason(name, limit)[len("it "):])
         return len(pids)
 
     def safely(function, *values, **fields):
@@ -309,10 +320,14 @@ def watch(args):
                     pass
         status = reap(command, status)
         left = safely(measure)
+        if "over" == reported.get("run_time"):
+            safely(warn)  # it may never end
         if kill_at is not None and (status is not None or time.monotonic() > kill_at):
             status = kill_all(find, command, status)
             left = len(descendants(find))
             break
+    if kill_at is None:
+        safely(warn)
     if status is None:  # hangs on storage
         status = signal.SIGKILL
     code = 128 + os.WTERMSIG(status) if os.WIFSIGNALED(status) else os.WEXITSTATUS(status)

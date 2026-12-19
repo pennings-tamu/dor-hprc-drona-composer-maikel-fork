@@ -175,9 +175,17 @@ class ReportOnlyTest(unittest.TestCase):
 
     def test_over_a_limit_keeps_running(self):
         code, output, reports = self.run_script("sleep 1.5; echo done; exit 3", "--run-time", "1")
-        self.assertEqual((code, output), (3, "done\n"))
+        self.assertEqual(code, 3)
+        self.assertIn("Warning: this script ran longer than 1 second.\nThis is only a warning", output)
+        self.assertTrue(output.endswith("done\n"), output)  # at once: the script may never end
         self.assertEqual([r["kind"] for r in reports], ["near", "over", "end"])
         self.assertEqual((reports[1]["limit"], reports[1]["value"], reports[1]["environment"]), ("run_time", 1, "E"))
+
+    def test_warning_comes_after_the_output(self):
+        _, output, _ = self.run_script("timeout 1.5 sh -c 'while :; do :; done'; echo done", "--cpu-time", "1")
+        self.assertEqual(output.splitlines()[:3],
+                         ["done", "", "[Drona] Warning: this script used more than 1 second of CPU time."])
+        self.assertEqual(output.count("Warning"), 1)
 
     def test_usage_of_all_processes(self):
         memory = "import time; x = bytearray(60 << 20); time.sleep(0.8)"
