@@ -28,6 +28,7 @@ STOPPED = 124
 FAILED = 125
 CHECK_SECONDS = 0.2
 NEAR = 0.8  # report-only: part of a limit from which it is reported
+STOP_SECONDS = 2  # report-only: time to end by itself after a request to stop
 KILL_SECONDS = 1  # how long to wait for killed processes; one that hangs on storage ignores the kill
 PR_SET_PDEATHSIG, PR_SET_CHILD_SUBREAPER = 1, 36
 END_SIGNALS = {signal.SIGTERM, signal.SIGINT, signal.SIGHUP}
@@ -296,13 +297,24 @@ def watch(args):
         except Exception:
             return None  # a failed measurement must not disturb the command
 
-    status = None
+    status = kill_at = None
     while status is None:
         got = signal.sigtimedwait(waited_for, CHECK_SECONDS)
-        if got is not None and got.si_signo in END_SIGNALS:
-            os.kill(command, got.si_signo)
+        if got is not None and got.si_signo in END_SIGNALS and kill_at is None:
+            kill_at = time.monotonic() + STOP_SECONDS  # asked to stop: the whole driver, also what detached itself
+            for pid in descendants(find):
+                try:
+                    os.kill(pid, got.si_signo)
+                except OSError:
+                    pass
         status = reap(command, status)
         left = safely(measure)
+        if kill_at is not None and (status is not None or time.monotonic() > kill_at):
+            status = kill_all(find, command, status)
+            left = len(descendants(find))
+            break
+    if status is None:  # hangs on storage
+        status = signal.SIGKILL
     code = 128 + os.WTERMSIG(status) if os.WIFSIGNALED(status) else os.WEXITSTATUS(status)
     safely(report, "end", exit_code=code, left_running=left)
     return code

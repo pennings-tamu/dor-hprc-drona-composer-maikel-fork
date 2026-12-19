@@ -7,11 +7,13 @@ Run from the repository root:  python3 -m unittest tests.test_workflow_runs
 import importlib.util
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 from datetime import datetime
@@ -181,6 +183,46 @@ class WrapperTest(unittest.TestCase):
         self.assertIn(f"cwd={self.wfdir} id=111", self._output("111"))
         self.assertIn("terminal", self._output("111"))
         self.assertEqual([(u["kind"], u["environment"], u["exit_code"]) for u in usage], [("end", "E's", 3)])
+
+    def _stop(self, cmd, guard):
+        """Start the wrapper as a program, stop it, and return its status and the sleeps that still run."""
+        sleeps = ["20.%06d" % random.randrange(10 ** 6) for _ in range(2)]
+        path = os.path.join(self.jobs, "111_wrapper.py")
+        with mock.patch.object(socket_handler, "DRIVER_USAGE_LOG", os.path.join(self.tmp, "usage")), \
+                open(path, "w") as f:
+            f.write(socket_handler.create_pty_wrapper_script(
+                self.jobs, cmd.format(*sleeps), "111", self.wfdir, "/rt", "/envs/E", "E", guard=guard))
+        find = lambda sleep: subprocess.run(["pgrep", "-f", f"^sleep {sleep}$"], stdout=subprocess.PIPE).stdout
+        wrapper = subprocess.Popen([sys.executable, path])
+        try:
+            for _ in range(100):
+                if all(map(find, sleeps)):
+                    break
+                time.sleep(0.05)
+            else:
+                self.fail("the driver did not start")
+            replies = mock.Mock(side_effect=lambda body: body)
+            with mock.patch.object(socket_handler, "get_jobs_dir", return_value=self.jobs), \
+                    mock.patch.object(socket_handler, "jsonify", replies):
+                self.assertEqual(socket_handler.kill_job_route("111"), {"message": "Job termination requested"})
+                wrapper.wait(timeout=10)
+                self.assertEqual(socket_handler.kill_job_route("111")[1], 404)
+            with open(os.path.join(self.jobs, "111.json")) as f:
+                return json.load(f)["status"], [bool(find(s)) for s in sleeps]
+        finally:
+            wrapper.kill()
+            for sleep in sleeps:
+                subprocess.run(["pkill", "-9", "-f", f"^sleep {sleep}$"])
+
+    def test_stop_ends_the_driver(self):
+        self.assertEqual(self._stop("sleep {} & sleep {}", None), ("killed", [False, False]))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the guard needs Linux")
+    def test_stop_with_the_guard_also_ends_detached_processes(self):
+        for trap in ("", "trap '' TERM; "):
+            with self.subTest(trap=trap):
+                self.assertEqual(self._stop(trap + "setsid sleep {} & sleep {}", socket_handler.driver_guard()),
+                                 ("killed", [False, False]))
 
     def test_runs_without_the_guard_when_the_log_cannot_be_written(self):
         code, usage = self._run_guarded("echo hello; exit 4", log="missing/usage")

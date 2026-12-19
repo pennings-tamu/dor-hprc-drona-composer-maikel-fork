@@ -54,7 +54,8 @@ If the guard itself fails, the web worker stops waiting 2 seconds after the run 
 ## Drivers: report-only
 
 Driver scripts run with the guard too, but only to measure them (`--report-only 1`): no limits are set, nothing is
-stopped, and what a driver leaves in the background stays. The limits to compare with are `DRIVER_LIMITS` in
+stopped, and what a driver leaves in the background stays. Only a request to stop the run (`/ws-kill-job/<id>`, or
+SIGTERM to the guard) ends the driver and everything it started: SIGTERM first, SIGKILL after 2 seconds. The limits to compare with are `DRIVER_LIMITS` in
 `views/guard.py`: 600 s of run time, 60 s of CPU time and 1024 MB of memory.
 
 The guard adds JSON lines to `logs/driver_usage`: one when a driver ends (`"kind": "end"`), and one when it reaches 80%
