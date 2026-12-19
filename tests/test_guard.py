@@ -1,4 +1,5 @@
 """Resource limits for retrievers: machine_driver_scripts/drona_guard.py and its settings."""
+import json
 import os
 import random
 import subprocess
@@ -153,6 +154,59 @@ class GuardedRetrieverTest(unittest.TestCase):
 class SeparateGuardTest(GuardedRetrieverTest):
     """The guard as a separate program: the fallback when the app has more than one thread."""
     forked = False
+
+
+@unittest.skipUnless(guard_supported(), "the guard needs Linux")
+class ReportOnlyTest(unittest.TestCase):
+    """How drivers run: measured, never limited or stopped."""
+
+    def run_script(self, text, *options, **kw):
+        read, write = os.pipe()
+        with open(read) as report:
+            try:
+                process = subprocess.Popen(
+                    [sys.executable, "-S", "-E", GUARD_SCRIPT, "--report-only", "1", "--report-fd", str(write),
+                     "--tag", '{"environment": "E"}', *options, "--", "bash", "-c", text],
+                    pass_fds=(write,), stdout=subprocess.PIPE, text=True, **kw)
+            finally:
+                os.close(write)
+            output = process.communicate()[0]
+            return process.returncode, output, [json.loads(line) for line in report]
+
+    def test_over_a_limit_keeps_running(self):
+        code, output, reports = self.run_script("sleep 1.5; echo done; exit 3", "--run-time", "1")
+        self.assertEqual((code, output), (3, "done\n"))
+        self.assertEqual([r["kind"] for r in reports], ["near", "over", "end"])
+        self.assertEqual((reports[1]["limit"], reports[1]["value"], reports[1]["environment"]), ("run_time", 1, "E"))
+
+    def test_usage_of_all_processes(self):
+        memory = "import time; x = bytearray(60 << 20); time.sleep(0.8)"
+        code, _, reports = self.run_script(
+            f"timeout 1 sh -c 'while :; do :; done' & python3 -c '{memory}' & python3 -c '{memory}' & wait")
+        self.assertEqual((code, len(reports)), (0, 1))
+        self.assertGreater(reports[0]["cpu_time"], 0.5)
+        self.assertGreater(reports[0]["memory_mb"], 115)
+
+    def test_background_process_is_left_alone(self):
+        token = sleep_token()
+        _, _, reports = self.run_script(f"setsid sleep {token} >/dev/null 2>&1 & sleep 0.3")
+        try:
+            self.assertTrue(running(token))
+            self.assertEqual(reports[0]["left_running"], 1)
+        finally:
+            subprocess.run(["pkill", "-f", f"^sleep {token}$"])
+
+    def test_limits_of_the_script_are_unchanged(self):
+        show = "ulimit -a; grep Cpus_allowed: /proc/self/status; trap; kill -l TERM"
+        plain = subprocess.run(["bash", "-c", show], stdout=subprocess.PIPE, text=True).stdout
+        self.assertEqual(self.run_script(show, "--cpu-time", "60", "--memory-mb", "1024")[1], plain)
+
+    def test_a_signal_reaches_the_script(self):
+        timer = threading.Timer(0.5, lambda: subprocess.run(["pkill", "-TERM", "-f", f"report-only.*{token}"]))
+        token = sleep_token()
+        timer.start()
+        code, output, _ = self.run_script(f"trap 'echo got it; exit 5' TERM; for i in $(seq 100); do sleep 0.1; done #{token}")
+        self.assertEqual((code, output), (5, "got it\n"))
 
 
 class SingleThreadedTest(unittest.TestCase):

@@ -32,6 +32,25 @@ RETRIEVER_LIMITS = {
 }
 
 
+# Drivers on the web node. Report-only for now: logs/driver_usage shows what drivers use and which would be stopped.
+# When these are enforced, don't use RLIMIT_*: by default Slurm gives a job the limits of the shell that submits it.
+DRIVER_LIMITS = {
+    "run_time": 600,
+    "cpu_time": 60,
+    "memory_mb": 1024,
+}
+DRIVER_USAGE_LOG = os.path.abspath(os.path.join(
+    os.path.dirname(os.getenv("LOG_DIRECTORY", "logs/drona_log")), "driver_usage"))
+
+
+def driver_guard(**tag):
+    """Arguments for Python to run a driver with the guard in report-only mode; `tag` is added to each report."""
+    options = []
+    for name, value in DRIVER_LIMITS.items():
+        options += ["--" + name.replace("_", "-"), str(value)]
+    return ["-S", "-E", GUARD_SCRIPT, "--report-only", "1", "--tag", json.dumps(tag)] + options
+
+
 def _positive_int(name, value):
     try:
         number = 0 if isinstance(value, (bool, float)) else int(value)

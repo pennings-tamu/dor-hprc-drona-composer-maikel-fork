@@ -9,7 +9,8 @@ import fcntl
 import signal
 import sys
 from datetime import datetime
-from flask import request, jsonify, Blueprint
+from flask import current_app, request, jsonify, Blueprint
+from views.guard import DRIVER_USAGE_LOG, driver_guard
 from views.utils import get_drona_dir, get_runtime_dir
 
 
@@ -29,13 +30,14 @@ def get_jobs_dir():
 
 # Python pty is necessary to handle things carriage returns
 def create_pty_wrapper_script(jobs_dir, bash_cmd, drona_job_id, job_location, runtime_dir, env_dir, env_name,
-                              console_id=None, wf_name=None, run_dir=None):
+                              console_id=None, wf_name=None, run_dir=None, guard=None):
     """Create a Python wrapper script that uses PTY for proper terminal emulation.
 
     console_id names the console files (.active_jobs/<console_id>.*); it defaults to the
     workflow id. A run on an existing workflow passes its own run id and run_dir (the
     <wfdir>/.drona/runs/<timestamp>/ folder), and gets one line in .drona/runs/actions.log.
-    The command starts in the workflow directory (job_location) when it exists."""
+    The command starts in the workflow directory (job_location) when it exists.
+    guard: arguments for Python to run the command with the guard (views/guard.py), None for without."""
     console_id = console_id or drona_job_id
     actions_log = os.path.join(os.path.dirname(run_dir), "actions.log") if run_dir else None
     start_cwd = job_location if job_location and os.path.isdir(job_location) else None
@@ -60,6 +62,8 @@ JOBS_DIR = {jobs_dir!r}
 STATUS_FILE = os.path.join(JOBS_DIR, f"{{JOB_ID}}.json")
 OUTPUT_FILE = os.path.join(JOBS_DIR, f"{{JOB_ID}}.out")
 BASH_CMD = {bash_cmd!r}
+GUARD = {guard!r}
+DRIVER_USAGE_LOG = {DRIVER_USAGE_LOG!r}
 
 def update_status(status, exit_code=None):
     """Update job status file"""
@@ -111,9 +115,19 @@ def run_command_with_pty():
 
 
         
+        command = ['bash', '-c', BASH_CMD]
+        report = ()
+        if GUARD:
+            try:
+                report = (os.open(DRIVER_USAGE_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o666),)
+                command = [sys.executable or 'python3'] + GUARD + ['--report-fd', str(report[0]), '--'] + command
+            except OSError:
+                pass  # no log to write to: run without the guard
+
         # Start process with PTY
         proc = subprocess.Popen(
-            ['bash', '-c', BASH_CMD],
+            command,
+            pass_fds=report,
             stdin=slave,
             stdout=slave,
             stderr=slave,
@@ -237,7 +251,7 @@ if __name__ == "__main__":
     return wrapper_content
 
 def start_external_job(bash_cmd, drona_job_id, job_location, runtime_dir, env_dir, env_name,
-                       console_id=None, wf_name=None, run_dir=None):
+                       console_id=None, wf_name=None, run_dir=None, guard=None):
     """Start job as completely external process using PTY"""
     jobs_dir = get_jobs_dir()
     console_id = console_id or drona_job_id
@@ -253,7 +267,8 @@ def start_external_job(bash_cmd, drona_job_id, job_location, runtime_dir, env_di
         env_name,
         console_id=console_id,
         wf_name=wf_name,
-        run_dir=run_dir
+        run_dir=run_dir,
+        guard=guard
     )
     wrapper_path = os.path.join(jobs_dir, f"{console_id}_wrapper.py")
     
@@ -333,9 +348,13 @@ def start_job_route():
         return jsonify({'error': 'No bash_cmd provided'}), 400
 
 
+    guard = None
+    if current_app.config.get('guard_enabled'):
+        guard = driver_guard(user=os.getenv('USER', 'unknown'), environment=env_name, run=str(console_id))
+
     # Start external job (non-blocking)
     start_external_job(bash_cmd, drona_job_id, job_location, runtime_dir, env_dir, env_name,
-                       console_id=console_id, wf_name=wf_name, run_dir=run_dir)
+                       console_id=console_id, wf_name=wf_name, run_dir=run_dir, guard=guard)
 
     return jsonify({
         'job_id': console_id,

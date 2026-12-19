@@ -22,7 +22,7 @@ The setup script automates the following steps:
 5. **Looks up the login node** in the Open OnDemand cluster config (`login: host:` in `/etc/ood/config/clusters.d`), asks for it when none is found (press Enter for none), and writes it to `config.yml` as `login_host`
 6. **Asks for the site folder** (press Enter for `site/` in the installation, `none` for none), writes it to `config.yml` as `site_dir`, and asks whether to generate the site files now (press Enter for yes). They are written at the end of the setup, by the scripts in `scripts/site/` and `scripts/site/<scheduler>/` (see [Site files](#site-files))
 7. **Asks for a deployment target** — `OOD (production)`, `OOD (development)`, or `Local (debug)` — and writes the corresponding value (`production`, `development`, or `local`) to a `.env` file as `APP_ENV`. This must match one of the top-level sections in `config.yml` (see the Configuration section below); `app.py` reads `APP_ENV` at startup to pick which section to use.
-8. **Creates directories** — `environments/` for system Drona Environments and `logs/` for application logging, including the shared `logs/drona_log` and `logs/retriever_errors` files
+8. **Creates directories** — `environments/` for system Drona Environments and `logs/` for application logging, including the shared `logs/drona_log`, `logs/retriever_errors` and `logs/driver_usage` files
 9. **Sets up a Python virtual environment** in `.venv` and installs dependencies from `requirements.txt`
 10. **Installs frontend dependencies** (`npm ci`) and builds the React frontend. Skipped in a release package, which is already built
 
@@ -38,8 +38,8 @@ cd dor-hprc-drona-composer
 
 # Create required directories
 mkdir -p environments logs
-touch logs/drona_log logs/retriever_errors
-chmod a+rw logs/drona_log logs/retriever_errors
+touch logs/drona_log logs/retriever_errors logs/driver_usage
+chmod a+rw logs/drona_log logs/retriever_errors logs/driver_usage
 
 # Create config.yml, then replace [cluster-name], [app-name] and [user-name] in it
 cp config.yml.template config.yml
@@ -120,7 +120,7 @@ The section chosen at runtime is whichever one matches `APP_ENV` (set in `.env` 
 - **`driver_scripts_path`** — Absolute path to the `machine_driver_scripts/` directory
 - **`env_repo_github`** — GitHub repository URL from which users can import environments. It can be Drona's default repository, your own fork of it, or a new repository with the same layout (see [Publishing Environments](../environments/publishing)).
 - **`env_repo_ref`** *(optional, default `drona-v2`)* — Branch of `env_repo_github` to list and import environments from. If the repository doesn't have that branch, `main` is used. `main` of the default environment repository is kept for Drona versions from before this setting, which always read `main`; environments for this Drona are on `drona-v2`. See [Publishing Workflows](../environments/publishing#declaring-the-drona-version) for how environments declare the Drona version they need.
-- **`guard_enabled`** *(optional, default `true`)* — Stop a [retriever script](../environments/retriever-scripts) that uses too much of the shared web node. With `false`, only its run time is limited. `setup.sh` asks for this value.
+- **`guard_enabled`** *(optional, default `true`)* — Stop a [retriever script](../environments/retriever-scripts) that uses too much of the shared web node. With `false`, only its run time is limited. With `true`, the CPU time and memory that driver scripts use are also written to `logs/driver_usage`; drivers are never stopped. `setup.sh` asks for this value.
 - **`retriever_limits`** *(optional)* — Change one or more of the limits. They apply to a script and everything it starts:
 
   | Setting | Default |

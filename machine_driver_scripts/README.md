@@ -51,6 +51,25 @@ Its exit code is the script's own (128+n for signal n), 124 when the guard stopp
 
 If the guard itself fails, the web worker stops waiting 2 seconds after the run time, and kills the script.
 
+## Drivers: report-only
+
+Driver scripts run with the guard too, but only to measure them (`--report-only 1`): no limits are set, nothing is
+stopped, and what a driver leaves in the background stays. The limits to compare with are `DRIVER_LIMITS` in
+`views/guard.py`: 600 s of run time, 60 s of CPU time and 1024 MB of memory.
+
+The guard adds JSON lines to `logs/driver_usage`: one when a driver ends (`"kind": "end"`), and one when it reaches 80%
+of a limit (`near`) or goes over it (`over`). `memory_mb` is the highest value so far. To see what would be stopped:
+
+```bash
+grep '"over"' logs/driver_usage
+```
+
+In a system-wide install this file has to exist and be writable by all users, like the other logs (`setup.sh` creates
+it). If it can't be written, the driver runs without the guard.
+
+When drivers get real limits, don't use `RLIMIT_*` for them: by default Slurm gives a job the limits of the shell that
+submits it.
+
 ## Where a stop shows up
 
 - For the user: in the bar above the form, with the limit; the script's path is under "Details".

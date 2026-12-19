@@ -160,11 +160,11 @@ export APP_ENV="$APP_ENV_CHOICE"
 mkdir -p environments
 
 # Log files, written by every user's app process: users can't create them in a system-wide install.
-# drona_log: requests; retriever_errors: retriever failures and timeouts.
+# drona_log: requests; retriever_errors: retriever failures and timeouts; driver_usage: what drivers use.
 mkdir -p logs
-touch logs/drona_log logs/retriever_errors
+touch logs/drona_log logs/retriever_errors logs/driver_usage
 chmod a+rx logs
-chmod a+rw logs/drona_log logs/retriever_errors
+chmod a+rw logs/drona_log logs/retriever_errors logs/driver_usage
 
 # venv keeps the old interpreter in an existing .venv, so start clean when the Python version changed.
 python_minor() { "$1" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || true; }
