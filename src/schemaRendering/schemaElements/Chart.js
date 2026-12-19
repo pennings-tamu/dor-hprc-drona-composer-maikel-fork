@@ -138,8 +138,8 @@
  * @property {Object} [retrieverParams] - Params passed to the script, `$fieldName` values are substituted from form state
  * @property {number} [refreshInterval] - Poll interval in seconds. Omit/0 to fetch once on mount only.
  * Paused while the browser tab is hidden; a poll is skipped if the previous one is still running. A
- * failed poll keeps the chart with an inline "Refresh failed" note, and only raises the global error
- * after several failures in a row.
+ * failed poll keeps the chart with an inline "Data from ... ago" note, and is listed in the bar above
+ * the form after several failures in a row.
  * @property {string} [refreshWhile] - Condition (same syntax as `condition`); polling only runs while
  * it is true, with one final fetch when it turns false, e.g. "!drona_status.DONE"
  * @property {number} [maxDataPoints=120] - Rolling window cap (client-side safety net, applied regardless of what the retriever returns)
@@ -605,7 +605,7 @@ function ChartContent(props) {
     initialData: null,
     parseJSON: true,
     fetchOnMount: !!retrieverPath,
-    onError: props.setError,
+    failureLabel: props.label || props.name,
   });
 
   // Fold each successful poll into the rolling buffer.

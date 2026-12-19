@@ -17,7 +17,7 @@ The setup script automates the following steps:
 
 1. **Asks for your cluster name**
 2. **Creates `config.yml`** from `config.yml.template`, with the cluster name, the app's directory name and your user name filled in
-3. **Asks for the retriever script timeout** in seconds (press Enter for the default, `10`) and writes it to `config.yml` as `retriever_timeout` (see the Configuration section below)
+3. **Asks whether to limit the resources of retriever scripts** (press Enter for the default, yes) and writes it to `config.yml` as `guard_enabled` (see the Configuration section below)
 4. **Asks whether users may import environments** from the environment repository (press Enter for the default, yes) and writes it to `config.yml` as `env_import_enabled`
 5. **Looks up the login node** in the Open OnDemand cluster config (`login: host:` in `/etc/ood/config/clusters.d`), asks for it when none is found (press Enter for none), and writes it to `config.yml` as `login_host`
 6. **Asks for the site folder** (press Enter for `site/` in the installation, `none` for none), writes it to `config.yml` as `site_dir`, and asks whether to generate the site files now (press Enter for yes). They are written at the end of the setup, by the scripts in `scripts/site/` and `scripts/site/<scheduler>/` (see [Site files](#site-files))
@@ -90,7 +90,9 @@ development: &common_settings
   driver_scripts_path: "/path/to/machine_driver_scripts"
   env_repo_github: "https://github.com/..."  # Environment repository URL
   env_repo_ref: "drona-v2"                 # Optional: branch of the environment repository
-  retriever_timeout: 10                    # Optional: seconds before a retriever script is killed
+  guard_enabled: true                      # Optional: false only limits the run time of retriever scripts
+  retriever_limits:                        # Optional: only the limits you want to change
+    memory_mb: 1024
   env_import_enabled: true                 # Optional: false hides Import; users can't import environments
   recent_workflows: 8                      # Optional: how many recent workflows the start page lists
   login_host: "login1"                     # Optional: login node for small tasks without a job
@@ -118,7 +120,18 @@ The section chosen at runtime is whichever one matches `APP_ENV` (set in `.env` 
 - **`driver_scripts_path`** — Absolute path to the `machine_driver_scripts/` directory
 - **`env_repo_github`** — GitHub repository URL from which users can import environments. It can be Drona's default repository, your own fork of it, or a new repository with the same layout (see [Publishing Environments](../environments/publishing)).
 - **`env_repo_ref`** *(optional, default `drona-v2`)* — Branch of `env_repo_github` to list and import environments from. If the repository doesn't have that branch, `main` is used. `main` of the default environment repository is kept for Drona versions from before this setting, which always read `main`; environments for this Drona are on `drona-v2`. See [Publishing Workflows](../environments/publishing#declaring-the-drona-version) for how environments declare the Drona version they need.
-- **`retriever_timeout`** *(optional, default `10`)* — Maximum run time in seconds for a [retriever script](../environments/retriever-scripts). A script still running after this is killed along with any processes it started (e.g. a stuck `squeue`), and the element gets a "timed out" error (HTTP 504) naming the script. This stops a slow Slurm controller from tying up the app while periodic refreshes queue up behind it. `setup.sh` asks for this value. If the key is missing (e.g. a `config.yml` created before this setting existed), the `DRONA_RETRIEVER_TIMEOUT` environment variable is used, then `10`. The value is read once when the app starts, so restart the app after changing it; a value that isn't a positive whole number (e.g. `30s`) stops the app at startup with an error naming the setting. The `local` section doesn't inherit from `common_settings`, so set it there separately if needed.
+- **`guard_enabled`** *(optional, default `true`)* — Stop a [retriever script](../environments/retriever-scripts) that uses too much of the shared web node. With `false`, only its run time is limited. `setup.sh` asks for this value.
+- **`retriever_limits`** *(optional)* — Change one or more of the limits. They apply to a script and everything it starts:
+
+  | Setting | Default |
+  |---|---|
+  | `run_time` | `10` seconds |
+  | `cpu_time` | `10` seconds |
+  | `memory_mb` | `512` MB |
+  | `cores` | `1` |
+  | `address_space_mb` | `4096` MB reserved per process; raise it for programs that reserve much more than they use, such as Java |
+
+  Restart the app after a change; a wrong name or value stops the app at startup with an error naming the setting. The older `retriever_timeout` still sets the run time. How the limits work is explained in [`machine_driver_scripts/README.md`](https://github.com/tamu-edu/dor-hprc-drona-composer/blob/master/machine_driver_scripts/README.md).
 - **`env_import_enabled`** *(optional, default `true`)* — Whether users can import environments from `env_repo_github`. With `false`, the **Import** tile is not shown, and the import requests (`/get_more_envs_info`, `/add_environment`) are refused with HTTP 403 without contacting the repository. Users still have the system environments and any environments they imported earlier, which they can still remove. An empty `env_repo_github` also turns import off. `setup.sh` asks for this value; if the key is missing, import is enabled. Accepts `true`/`false` (also `yes`/`no`); any other value stops the app at startup with an error naming the setting. Read once at startup, so restart the app after changing it.
 - **`recent_workflows`** *(optional, default `8`)* — How many recent workflows the environments page lists, from 1 to 50.
 - **`login_host`** *(optional, default none)* — A login node where environments may run small tasks, such as a download, over ssh instead of in a job. Environments get it as `DRONA_LOGIN_HOST` and must work without it. Users need ssh access to it from the Open OnDemand node without a password.

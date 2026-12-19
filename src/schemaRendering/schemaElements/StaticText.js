@@ -52,8 +52,8 @@
  * @property {boolean} [showRefreshButton=false] - Whether to show a manual refresh button for dynamic content
  * @property {number} [refreshInterval] - Auto-refresh interval in seconds. Paused while the browser
  * tab is hidden; a poll is skipped if the previous one is still running. A failed poll keeps the
- * previous content with an inline "Refresh failed" note, and only raises the global error after
- * several failures in a row.
+ * previous content with an inline "Data from ... ago" note, and is listed in the bar above the form
+ * after several failures in a row.
  * @property {string} [refreshWhile] - Condition (same syntax as `condition`); auto-refresh only runs
  * while it is true, with one final refresh when it turns false, e.g. "!drona_status.DONE"
  * @property {string} [format] - "json": the retriever prints JSON and `template` turns it into HTML
@@ -219,7 +219,7 @@ function StaticTextContent(props) {
     retrieverParams,
     initialData: props.value || "",
     parseJSON: false,
-    // No global alert: a failed fetch is shown as a muted note below
+    failureLabel: props.label || props.name,
   });
 
   const content = props.isDynamic ? data : staticContent;

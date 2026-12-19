@@ -186,7 +186,7 @@ A declarative, self-contained live chart backed by Recharts. Polls a retriever s
 - `chartType="line"` ("line"|"bar"|"area"|"pie", optional) - Chart type. Applies to the single pane, or uniformly to every `seriesPerPanel`-generated panel; ignored for `panels` entries that set their own `chartType`.
 - `retriever - Path to the retriever script` (string) - 
 - `retrieverParams` (Object, optional) - Params passed to the script, `$fieldName` values are substituted from form state
-- `refreshInterval` (number, optional) - Poll interval in seconds. Omit/0 to fetch once on mount only. Paused while the browser tab is hidden; a poll is skipped if the previous one is still running. A failed poll keeps the chart with an inline "Refresh failed" note, and only raises the global error after several failures in a row.
+- `refreshInterval` (number, optional) - Poll interval in seconds. Omit/0 to fetch once on mount only. Paused while the browser tab is hidden; a poll is skipped if the previous one is still running. A failed poll keeps the chart with an inline "Data from ... ago" note, and is listed in the bar above the form after several failures in a row.
 - `refreshWhile` (string, optional) - Condition (same syntax as `condition`); polling only runs while it is true, with one final fetch when it turns false, e.g. "!drona_status.DONE"
 - `maxDataPoints=120` (number, optional) - Rolling window cap (client-side safety net, applied regardless of what the retriever returns)
 - `series="auto"` (string|Array, optional) - "auto" to derive series from sample keys, or an array of `{key, label, color, tooltip}` objects for fixed, known metrics. `tooltip` (optional) is the tooltip text for that series instead of the bare value, with `{key}` placeholders filled from the same sample, e.g. `"{cpu}% · {cores_used} of {ncpu} cores"`; a sample without one of the keys shows the bare value.
@@ -808,7 +808,7 @@ Executes dynamic scripts without any visual output. Takes no space and displays 
 - `retrieverParams` (Object, optional) - Parameters passed to the script as environment variables
 - `refreshInterval` (number, optional) - Auto-execution interval in seconds. Paused while the browser tab is hidden; a poll is skipped if the previous one is still running.
 - `refreshWhile` (string, optional) - Condition (same syntax as `condition`); periodic refresh only runs while it is true, with one final refresh when it turns false, e.g. "!drona_status.DONE"
-- `failureNotice` (string, optional) - Text of a small warning shown while the retriever is failing, e.g. "Job status cannot be updated right now", with the age of the last good value. It replaces the page-wide error alert for this element
+- `failureNotice` (string, optional) - Text of a small warning shown while the retriever is failing, e.g. "Job status cannot be updated right now", with the age of the last good value. It replaces the entry in the bar above the form for this element
 
 ### Examples
 #### Example 1
@@ -1135,7 +1135,7 @@ Displays static or dynamically fetched text content. Can show plain text or HTML
 - `retrieverParams` (Object, optional) - Parameters passed to the script as environment variables, values with $ prefix will be replaced with form values
 - `allowHtml=false` (boolean, optional) - Whether to render content as HTML using dangerouslySetInnerHTML. A `<details>` the user opened or closed keeps that state when a refresh replaces the HTML (matched by `id`, else by its `<summary>` text). The HTML is cleaned like the JSON path (no scripts, event handlers or iframes) unless the site sets [`sanitize_html: false`](../overview/installation)
 - `showRefreshButton=false` (boolean, optional) - Whether to show a manual refresh button for dynamic content
-- `refreshInterval` (number, optional) - Auto-refresh interval in seconds. Paused while the browser tab is hidden; a poll is skipped if the previous one is still running. A failed poll keeps the previous content with an inline "Refresh failed" note, and only raises the global error after several failures in a row.
+- `refreshInterval` (number, optional) - Auto-refresh interval in seconds. Paused while the browser tab is hidden; a poll is skipped if the previous one is still running. A failed poll keeps the previous content with an inline "Data from ... ago" note, and is listed in the bar above the form after several failures in a row.
 - `refreshWhile` (string, optional) - Condition (same syntax as `condition`); auto-refresh only runs while it is true, with one final refresh when it turns false, e.g. "!drona_status.DONE"
 - `format` (string, optional) - `"json"`: the retriever prints JSON and `template` turns it into HTML. See [JSON content and templates](#json-content-and-templates). Without it the retriever's text or HTML is shown as before
 - `template` (string, optional) - With `format: "json"`: a Mustache template, inline or the name of an `.html` file, or `builtin:<name>`

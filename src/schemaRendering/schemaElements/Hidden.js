@@ -32,7 +32,7 @@
  * runs while it is true, with one final refresh when it turns false, e.g. "!drona_status.DONE"
  * @property {string} [failureNotice] - Text of a small inline warning shown while the retriever is
  * failing (e.g. "Job status cannot be updated right now"), with the age of the last good value when
- * there is one. Setting it replaces the global error alert for this element: failures are only
+ * there is one. Setting it replaces the entry in the bar above the form for this element: failures are only
  * logged, the last good value is kept, and the next poll clears the warning.
  * @property {function} [setError] - Function to handle errors during script execution
  */
@@ -68,7 +68,7 @@ function Hidden(props) {
     parseJSON: false, // Hidden typically returns raw text
     isShown: true, // Always shown (it's hidden but active)
     fetchOnMount: !!retrieverPath,
-    onError: props.failureNotice ? undefined : props.setError,
+    failureLabel: props.failureNotice ? undefined : props.name,
   });
 
   // Determine the current value

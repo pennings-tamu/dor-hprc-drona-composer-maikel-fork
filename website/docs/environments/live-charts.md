@@ -426,7 +426,7 @@ echo "{ $FIELDS }"
   once the job ends (after one final fetch that picks up the last samples) instead of
   polling a finished job for as long as the page is open. See
   [Stopping refreshes with `refreshWhile`](./retriever-scripts#stopping-refreshes-with-refreshwhile).
-- A failed poll keeps the current chart on screen with an inline "Refresh failed" note
+- A failed poll keeps the current chart on screen with an inline "Data from ... ago" note
   rather than clearing it; see [When a refresh fails](./retriever-scripts#when-a-refresh-fails).
 - Prefer the tail-based array shape whenever a log file already exists or is cheap to
   maintain — it survives missed polls and page reloads for free.

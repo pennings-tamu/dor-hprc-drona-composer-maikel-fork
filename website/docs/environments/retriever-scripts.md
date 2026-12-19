@@ -70,7 +70,7 @@ To keep periodic refreshes from overloading the scheduler, refreshing (on `stati
 
 - **pauses while the browser tab is hidden**, and refreshes once when the user comes back if at least one refresh was missed.
 - **skips a refresh while the previous one is still running**, so a slow script doesn't pile up overlapping requests.
-- **gives up on slow scripts**: a script still running after the server's `retriever_timeout` (default 10 seconds, see [Installation](../overview/installation#configyml)) is killed and counts as a failure.
+- **stops heavy scripts**: a script that goes over one of the server's limits (by default 10 seconds of run time, 10 seconds of CPU time and 512 MB of memory, see [Installation](../overview/installation#configyml)) is stopped and counts as a failure. Processes a script leaves in the background are stopped when the script ends.
 
 #### Stopping refreshes with `refreshWhile`
 
@@ -93,7 +93,7 @@ Write the condition so it's true while the state is still unknown. `!drona_statu
 
 #### When a refresh fails
 
-A failed *periodic* refresh doesn't replace what the element already shows. The element keeps its last good content and shows an inline note, "⚠ Refresh failed, showing data from 40s ago"; hover over it for the error. The page-wide error alert only appears if the first load fails, or after 3 periodic refreshes in a row have failed. The note clears on the next successful refresh.
+A failed *periodic* refresh doesn't replace what the element already shows. The element keeps its last good content and shows an inline note, "⚠ Data from 40s ago"; hover over it for the error. If the first load fails, or 3 periodic refreshes in a row have failed, the element is also listed in a bar above the form, such as "⚠ 2 items can't be updated". Open the bar to see each element with its error. Nothing pops up over the page, and the note and the bar clear on the next successful refresh.
 
 Every failure is also written to the browser console and to the server's `logs/retriever_errors` file, so intermittent problems can be tracked down afterwards.
 
@@ -386,7 +386,7 @@ python3 "${DRONA_RUNTIME_DIR}/db_access/drona_db_retriever.py" -i "$DRONA_WF_ID"
 
 ## Best Practices
 
-- Keep execution under 5 seconds for responsive interfaces; scripts are killed after `retriever_timeout` (default 10 seconds)
+- Keep execution under 5 seconds for responsive interfaces; scripts are stopped after 10 seconds by default (`retriever_limits`)
 - Exit non-zero when a command the output depends on fails (e.g. `squeue` timing out) rather than printing a guess; the element keeps its previous content and reports the failure
 - Use `refreshWhile` to stop refreshing data that can't change any more, e.g. once a job is done
 - Return meaningful errors with appropriate messages

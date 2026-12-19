@@ -1,4 +1,4 @@
-"""A retriever that runs too long must free the web worker, even when the kill doesn't end it."""
+"""Without the guard, a retriever that runs too long must still free the web worker, even when the kill doesn't end it."""
 import os
 import signal
 import tempfile
@@ -8,8 +8,9 @@ from unittest import mock
 
 from flask import Flask
 
-from views import schema_routes
+from views import guard, schema_routes
 from views.error_handler import APIError
+from views.guard import RETRIEVER_LIMITS
 
 
 class RetrieverTimeoutTest(unittest.TestCase):
@@ -18,7 +19,7 @@ class RetrieverTimeoutTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = tmp.name
         self.app = Flask(__name__)
-        self.app.config["retriever_timeout"] = 1
+        self.app.config.update(retriever_limits={**RETRIEVER_LIMITS, "run_time": 1}, guard_enabled=False)
         patcher = mock.patch.object(schema_routes, "_log_retriever_failure")
         self.log = patcher.start()
         self.addCleanup(patcher.stop)
@@ -50,7 +51,7 @@ class RetrieverTimeoutTest(unittest.TestCase):
     def test_worker_is_freed_when_the_output_stays_open(self):
         # A detached process survives the kill and keeps the output pipes open: for the worker the same
         # as a process that ignores SIGKILL because its storage hangs.
-        with mock.patch.object(schema_routes, "KILL_GRACE_SECONDS", 1, create=True):
+        with mock.patch.object(guard, "KILL_GRACE_SECONDS", 1):
             result, seconds = self.run_script(
                 "setsid bash -c 'echo $$ > left.pid; exec sleep 12' &\nsleep 12\n")
         self.kill_pid_in("left.pid")

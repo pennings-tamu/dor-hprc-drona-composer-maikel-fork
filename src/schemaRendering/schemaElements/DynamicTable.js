@@ -132,7 +132,7 @@ function DynamicTableContent(props) {
     initialData: props.options || [],
     parseJSON: true,
     isShown: props.isShown,
-    onError: props.setError,
+    failureLabel: props.label || props.name,
   });
 
   // The selection last folded for: the form can hand the same selection back as a new object on any
