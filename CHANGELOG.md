@@ -18,6 +18,9 @@ says what environments can rely on and has its own changelog in [ENV_API_CHANGEL
   memory, for a script and everything it starts. A script that goes over a limit is stopped, and the error names the
   limit. `retriever_limits` in `config.yml` changes the limits, `guard_enabled: false` only keeps the run time
   limit. `retriever_timeout` still works; `setup.sh` no longer asks for it.
+- `logs/driver_usage`: run time, CPU time and peak memory of every driver script, and which ones would go over a limit.
+  Over a limit the user sees a warning in the output; nothing is stopped. On with `guard_enabled`. In an existing system-wide install, create the file once:
+  `touch logs/driver_usage && chmod a+rw logs/driver_usage`.
 
 ### Changed
 - Failing retrievers no longer open an error popup. They are listed in one bar above the form, which disappears
