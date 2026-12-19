@@ -61,6 +61,10 @@ class MonitorFilesTest(unittest.TestCase):
         with open(os.path.join(self.dir, "drona_monitoring", name), "w") as f:
             f.write(text)
 
+    def turn_on(self, helper):
+        os.makedirs(os.path.join(self.dir, ".drona"), exist_ok=True)
+        open(os.path.join(self.dir, ".drona", helper), "w").close()
+
     def chart(self, script, run_id, node="n1", **params):
         return subprocess.check_output(["bash", os.path.join(RUNTIME, "retrievers", script)], universal_newlines=True,
                                        env=self.env(JOB_DIR=self.dir, RUN_ID=run_id, NODE=node, **params)).strip()
@@ -73,6 +77,7 @@ class MonitorFilesTest(unittest.TestCase):
         return [r["cpu"] for r in json.loads(self.chart("drona_cpu_chart_data.sh", run_id, **kw))]
 
     def test_pvc_monitor_and_chart(self):
+        self.turn_on("drona_start_pvc_monitor")
         for run_id, env in RUNS.items():
             self.assertEqual(self.chart("drona_gpu_chart_active.sh", run_id), "INACTIVE")
             self.monitor(["bash", os.path.join(HELPERS, "drona_start_pvc_monitor"), "--node", "10"], env)
@@ -95,7 +100,7 @@ class MonitorFilesTest(unittest.TestCase):
             self.assertEqual(self.cpu(run_id), [100 + 10 * i])
             self.assertEqual(self.chart("drona_cpu_chart_over.sh", run_id), "OVER" if i else "OK")
             self.assertEqual(self.chart("drona_cpu_chart_active.sh", run_id), "ACTIVE")
-        self.assertEqual(self.chart("drona_cpu_chart_active.sh", "7"), "INACTIVE")
+        self.assertEqual(self.chart("drona_cpu_chart_active.sh", "7"), "OFF")
 
     def test_whole_job_array(self):
         self.write("cpu_88_1_n1.jsonl", '{"timestamp":1,"cpu":1}\n{"timestamp":3,"cpu":3}\n')
@@ -111,10 +116,24 @@ class MonitorFilesTest(unittest.TestCase):
         self.assertEqual((self.cards("77"), self.cpu("77")), ([{"gpu0": 10, "gpu0_mem": 50}], [1]))
         self.assertEqual(self.chart("drona_gpu_chart_active.sh", "77"), "ACTIVE")
         # The run's monitor has started but has no sample yet: no data, not the old data
+        self.turn_on("drona_start_gpu_monitor_nvml")
         self.write("accelerator_77_n1.csv", "")
         self.write("cpu_77_n1.jsonl", "")
         self.assertEqual((self.cards("77"), self.cpu("77")), ([], []))
         self.assertEqual(self.chart("drona_gpu_chart_active.sh", "77"), "INACTIVE")
+
+    def test_off_without_the_monitor_script(self):
+        for script, helpers in (("drona_cpu_chart_active.sh", ["drona_start_cpu_monitor"]),
+                                ("drona_gpu_chart_active.sh", ["drona_start_gpu_monitor_nvml", "drona_start_pvc_monitor"])):
+            for helper in helpers:
+                self.assertTrue(os.path.isfile(os.path.join(HELPERS, helper)))
+                self.assertEqual(self.chart(script, "77"), "OFF")
+                self.turn_on(helper)
+                self.assertEqual(self.chart(script, "77"), "INACTIVE")
+                os.remove(os.path.join(self.dir, ".drona", helper))
+        # Data without the script (runs until 2026-11, or a monitor started by hand)
+        self.write("cpu_77_n1.jsonl", '{"timestamp":1,"cpu":1}\n')
+        self.assertEqual(self.chart("drona_cpu_chart_active.sh", "77"), "ACTIVE")
 
     def test_no_files(self):
         self.assertEqual((self.cards("77"), self.cpu("77")), ([], []))

@@ -5,7 +5,9 @@
     "  $drona_job_scope  - the ONE selected job id. Job-level panels use it (retriever param JOBID, condition !drona_job_scope.).",
     "  $drona_node_scope - the ONE selected node, only set once a job is picked. Node-level panels use it (param NODE, condition !drona_node_scope.).",
     "  $drona_info_jobs - ALL job ids of the workflow, space separated (params JOBS/JOBIDS). Only for panels that span jobs on purpose (seff, jobs panel, WorkflowHistory).",
-    "Do not define other node/job pickers in panels; read these values instead."
+    "Do not define other node/job pickers in panels; read these values instead.",
+    "Refreshing stops when the jobs are done. The job picker goes on while the workflow result is UNKNOWN (accounting lags behind);",
+    "its JOBS param is only there to refresh at once when a job is added to the workflow."
   ],
   "drona_job_scope": {
     "type": "dynamicRadioGroup",
@@ -13,11 +15,13 @@
     "retriever": "builtin:db_job_options",
     "retrieverParams": {
       "id": "$drona_create_manage_allworkflows",
-      "state": "true"
+      "state": "true",
+      "JOBS": "$drona_info_jobs"
     },
     "hideWhenSingle": true,
     "autoSelect": "first",
     "refreshInterval": "60",
+    "refreshWhile": "!drona_workflow_status.DONE || drona_workflow_result.UNKNOWN",
     "style": "compact",
     "useLabel": false
   },
@@ -32,6 +36,7 @@
     "hideWhenSingle": true,
     "hideWhenEmpty": true,
     "refreshInterval": "60",
+    "refreshWhile": "!drona_status.DONE",
     "style": "compact",
     "autoSelect": "first",
     "useLabel": false

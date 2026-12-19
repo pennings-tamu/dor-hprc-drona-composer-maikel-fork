@@ -189,6 +189,15 @@ these columns, with `$DRONA_WF_ID` as the run ID, and set `RUN_ID` to
 `$drona_create_manage_allworkflows` (the selected workflow) and `NODE` to the node's name
 in the chart.
 
+The Manage page stops looking for data when monitoring was not turned on in the form (no
+monitor script in `.drona/`). With your own monitor, a page opened before the first sample
+therefore shows the chart only after a reload. To keep looking, set this next to the `$ref`
+of `drona_hidden_cpu_chart_check` (the same with `gpu` for GPUs):
+
+```json
+"refreshWhile": "!drona_cpu_monitor_active.ACTIVE && !drona_status.DONE"
+```
+
 ## Dynamic series (`series: "auto"`)
 
 Set `series: "auto"` (the default — you can omit `series` entirely) when the set of
