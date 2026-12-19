@@ -22,6 +22,8 @@ says what environments can rely on and has its own changelog in [ENV_API_CHANGEL
 - `logs/driver_usage`: run time, CPU time and peak memory of every driver script, and which ones would go over a limit.
   Over a limit the user sees a warning in the output; nothing is stopped. On with `guard_enabled`. In an existing system-wide install, create the file once:
   `touch logs/driver_usage && chmod a+rw logs/driver_usage`.
+- Chart element: `curve` sets how line and area charts join the points (`monotone` as before, `linear`, `step`, ...),
+  for the whole chart, per panel or per series.
 
 ### Changed
 - Failing retrievers no longer open an error popup. They are listed in one bar above the form, which disappears
