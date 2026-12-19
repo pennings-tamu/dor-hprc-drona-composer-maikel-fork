@@ -13,6 +13,17 @@ says what environments can rely on and has its own changelog in [ENV_API_CHANGEL
 
 ## [Unreleased]
 
+### Added
+- Retriever scripts run within resource limits: by default 10 s of run time, 10 s of CPU time, one core and 512 MB of
+  memory, for a script and everything it starts. A script that goes over a limit is stopped, and the error names the
+  limit. `retriever_limits` in `config.yml` changes the limits, `guard_enabled: false` only keeps the run time
+  limit. `retriever_timeout` still works; `setup.sh` no longer asks for it.
+
+### Changed
+- Failing retrievers no longer open an error popup. They are listed in one bar above the form, which disappears
+  when they work again; an element that still shows older data says how old it is.
+- Processes that a retriever script leaves in the background are stopped when the script ends.
+
 ### Security
 - HTML from environments (`staticText` cards with `allowHtml`, `dynamicTable` columns with `html: true`) is now
   cleaned with DOMPurify: scripts, event handlers, iframes and `javascript:` links are removed; markup, styles,
