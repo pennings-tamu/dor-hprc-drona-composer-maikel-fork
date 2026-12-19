@@ -268,7 +268,7 @@ order, not what a key *means*.
 
 Each panel entry accepts `title`, `series` (required — usually an explicit
 `{key, label, color}` array per panel, since the point is hand-grouping *known* keys),
-`seriesMatch`, `seriesLabelMap`, `colors`, `chartType`, `yAxis`, `stacked`, `showLegend`, `showGrid`,
+`seriesMatch`, `seriesLabelMap`, `colors`, `chartType`, `curve`, `yAxis`, `stacked`, `showLegend`, `showGrid`,
 and `height`. Anything a panel omits falls back to the matching top-level prop — in the
 example above, both panels inherit the top-level `xAxis`, but the second panel
 overrides `chartType` to `"area"` and both override `yAxis`.
@@ -302,7 +302,7 @@ panel count adjusts automatically as new keys show up in the data:
 
 An 8-GPU job's data produces 4 panels of 2 lines each here; a 1-GPU job produces a
 single panel with 1 line. Unlike `panels`, every generated panel shares the same
-`chartType`/`yAxis`/`stacked`/`showLegend`/`showGrid`/`height` from the top-level props
+`chartType`/`curve`/`yAxis`/`stacked`/`showLegend`/`showGrid`/`height` from the top-level props
 — there's no per-panel override, since the groups themselves aren't hand-authored.
 
 `showTable` still works with either mode — it renders one combined table covering
