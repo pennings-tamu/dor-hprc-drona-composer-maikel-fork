@@ -18,6 +18,7 @@ says what environments can rely on and has its own changelog in [ENV_API_CHANGEL
   memory, for a script and everything it starts. A script that goes over a limit is stopped, and the error names the
   limit. `retriever_limits` in `config.yml` changes the limits, `guard_enabled: false` only keeps the run time
   limit. `retriever_timeout` still works; `setup.sh` no longer asks for it.
+- A retriever script that prints more than 50 MB is stopped (`output_mb` in `retriever_limits`).
 - `logs/driver_usage`: run time, CPU time and peak memory of every driver script, and which ones would go over a limit.
   Over a limit the user sees a warning in the output; nothing is stopped. On with `guard_enabled`. In an existing system-wide install, create the file once:
   `touch logs/driver_usage && chmod a+rw logs/driver_usage`.
@@ -26,6 +27,7 @@ says what environments can rely on and has its own changelog in [ENV_API_CHANGEL
 - Failing retrievers no longer open an error popup. They are listed in one bar above the form, which disappears
   when they work again; an element that still shows older data says how old it is.
 - Processes that a retriever script leaves in the background are stopped when the script ends.
+- Importing environments: a git command that takes longer than 30 s is stopped, so that it can't block the app.
 
 ### Security
 - HTML from environments (`staticText` cards with `allowHtml`, `dynamicTable` columns with `html: true`) is now
