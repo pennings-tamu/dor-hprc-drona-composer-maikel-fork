@@ -29,6 +29,7 @@ RETRIEVER_LIMITS = {
     "cores": 1,
     "memory_mb": 512,
     "address_space_mb": 4096,
+    "output_mb": 50,  # checked here, not by the guard; a viewer with many AlphaFold structures prints over 20 MB
 }
 
 
@@ -89,7 +90,8 @@ def guard_supported():
 def guard_options(limits, report_fd):
     options = ["--report-fd", str(report_fd)]
     for name, value in limits.items():
-        options += ["--" + name.replace("_", "-"), str(value)]
+        if name != "output_mb":
+            options += ["--" + name.replace("_", "-"), str(value)]
     return options
 
 
@@ -162,7 +164,8 @@ _not_ended = []  # killed, but hanging on storage; collected later so that they 
 
 def run(command, limits, use_guard, cwd, env):
     """Run the command (a list) and return its Result. With use_guard within all limits, otherwise only within
-    limits["run_time"]. Returns a few seconds after the run time at the latest, also when the kill fails."""
+    limits["run_time"] and limits["output_mb"]. Returns a few seconds after the run time at the latest, also when the
+    kill fails."""
     _not_ended[:] = [p for p in _not_ended if p.poll() is None]
 
     pipes = [os.pipe() for _ in range(3)]
@@ -175,15 +178,24 @@ def run(command, limits, use_guard, cwd, env):
                 os.close(w)
         output = {fd: bytearray() for fd in readers}
         timeout = limits["run_time"] + (GUARD_GRACE_SECONDS if use_guard else 0)
+        max_output = limits["output_mb"] << 20
         stopped, left_running = None, False
-        if not _collect(process, output, time.monotonic() + timeout):
-            stopped = {"limit": "run_time", "value": limits["run_time"],
-                       "message": drona_guard.reason("run_time", limits["run_time"])}
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            left_running = not _collect(process, output, time.monotonic() + KILL_GRACE_SECONDS)
+        limit = _collect(process, output, time.monotonic() + timeout, max_output)
+        if limit:
+            value = limits[limit]
+            stopped = {"limit": limit, "value": value,
+                       "message": f"it printed more than {value} MB of output" if limit == "output_mb"
+                                  else drona_guard.reason(limit, value)}
+            # Too much output: the guard still works, and then also stops what detached itself
+            ask_guard = use_guard and limit == "output_mb"
+            for number in (signal.SIGTERM, signal.SIGKILL) if ask_guard else (signal.SIGKILL,):
+                try:
+                    os.killpg(process.pid, number)
+                except ProcessLookupError:
+                    pass
+                left_running = not _drain(process, output, readers[:2], max_output)
+                if not left_running:
+                    break
             if process.poll() is None:
                 _not_ended.append(process)
         stdout, stderr, report = (bytes(output[fd]) for fd in readers)
@@ -195,8 +207,20 @@ def run(command, limits, use_guard, cwd, env):
             os.close(fd)
 
 
-def _collect(process, output, deadline):
-    """Read the pipes until all are closed and the process has ended; False when that takes too long."""
+def _drain(process, output, readers, max_output):
+    """After a kill: wait for the end, without keeping the output. False when a process is still running."""
+    deadline = time.monotonic() + KILL_GRACE_SECONDS
+    while True:
+        for fd in readers:
+            output[fd].clear()
+        limit = _collect(process, output, deadline, max_output)
+        if limit != "output_mb":
+            return limit is None
+
+
+def _collect(process, output, deadline, max_output):
+    """Read the pipes until all are closed and the process has ended. Returns None, or the limit that it went over
+    first: "run_time" or "output_mb"."""
     with selectors.DefaultSelector() as selector:
         for fd in output:
             selector.register(fd, selectors.EVENT_READ)
@@ -206,17 +230,19 @@ def _collect(process, output, deadline):
                 data = os.read(key.fd, 65536)
                 if data:
                     output[key.fd] += data
+                    if sum(map(len, output.values())) > max_output:
+                        return "output_mb"
                 else:
                     selector.unregister(key.fd)
             if time.monotonic() > deadline and selector.get_map():
-                return False
+                return "run_time"
     pause = 0.0005
     while process.poll() is None:  # normally it ends together with its pipes
         if time.monotonic() > deadline:
-            return False
+            return "run_time"
         time.sleep(pause)
         pause = min(pause * 2, 0.05)
-    return True
+    return None
 
 
 def _text(data):

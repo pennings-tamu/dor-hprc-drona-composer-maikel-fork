@@ -17,6 +17,7 @@ development: &common_settings
   #   cores: 1
   #   memory_mb: 512
   #   address_space_mb: 4096  # reserved memory per process
+  #   output_mb: 50
   env_import_enabled: true  # false: hide Import; users can't import environments from env_repo_github
   recent_workflows: 8  # how many recent workflows the start page lists (1-50)
   env_repo_ref: "drona-v2"  # branch of env_repo_github to import from; falls back to main if missing

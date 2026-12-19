@@ -90,7 +90,7 @@ development: &common_settings
   driver_scripts_path: "/path/to/machine_driver_scripts"
   env_repo_github: "https://github.com/..."  # Environment repository URL
   env_repo_ref: "drona-v2"                 # Optional: branch of the environment repository
-  guard_enabled: true                      # Optional: false only limits the run time of retriever scripts
+  guard_enabled: true                      # Optional: false only limits the run time and output of retriever scripts
   retriever_limits:                        # Optional: only the limits you want to change
     memory_mb: 1024
   env_import_enabled: true                 # Optional: false hides Import; users can't import environments
@@ -120,7 +120,7 @@ The section chosen at runtime is whichever one matches `APP_ENV` (set in `.env` 
 - **`driver_scripts_path`** — Absolute path to the `machine_driver_scripts/` directory
 - **`env_repo_github`** — GitHub repository URL from which users can import environments. It can be Drona's default repository, your own fork of it, or a new repository with the same layout (see [Publishing Environments](../environments/publishing)).
 - **`env_repo_ref`** *(optional, default `drona-v2`)* — Branch of `env_repo_github` to list and import environments from. If the repository doesn't have that branch, `main` is used. `main` of the default environment repository is kept for Drona versions from before this setting, which always read `main`; environments for this Drona are on `drona-v2`. See [Publishing Workflows](../environments/publishing#declaring-the-drona-version) for how environments declare the Drona version they need.
-- **`guard_enabled`** *(optional, default `true`)* — Stop a [retriever script](../environments/retriever-scripts) that uses too much of the shared web node. With `false`, only its run time is limited. With `true`, the CPU time and memory that driver scripts use are also written to `logs/driver_usage`; a driver that uses a lot only gets a warning in its output, it is not stopped. `setup.sh` asks for this value.
+- **`guard_enabled`** *(optional, default `true`)* — Stop a [retriever script](../environments/retriever-scripts) that uses too much of the shared web node. With `false`, only its run time and output are limited. With `true`, the CPU time and memory that driver scripts use are also written to `logs/driver_usage`; a driver that uses a lot only gets a warning in its output, it is not stopped. `setup.sh` asks for this value.
 - **`retriever_limits`** *(optional)* — Change one or more of the limits. They apply to a script and everything it starts:
 
   | Setting | Default |
@@ -130,6 +130,7 @@ The section chosen at runtime is whichever one matches `APP_ENV` (set in `.env` 
   | `memory_mb` | `512` MB |
   | `cores` | `1` |
   | `address_space_mb` | `4096` MB reserved per process; raise it for programs that reserve much more than they use, such as Java |
+  | `output_mb` | `50` MB of output |
 
   Restart the app after a change; a wrong name or value stops the app at startup with an error naming the setting. The older `retriever_timeout` still sets the run time. How the limits work is explained in [`machine_driver_scripts/README.md`](https://github.com/tamu-edu/dor-hprc-drona-composer/blob/master/machine_driver_scripts/README.md).
 - **`env_import_enabled`** *(optional, default `true`)* — Whether users can import environments from `env_repo_github`. With `false`, the **Import** tile is not shown, and the import requests (`/get_more_envs_info`, `/add_environment`) are refused with HTTP 403 without contacting the repository. Users still have the system environments and any environments they imported earlier, which they can still remove. An empty `env_repo_github` also turns import off. `setup.sh` asks for this value; if the key is missing, import is enabled. Accepts `true`/`false` (also `yes`/`no`); any other value stops the app at startup with an error naming the setting. Read once at startup, so restart the app after changing it.

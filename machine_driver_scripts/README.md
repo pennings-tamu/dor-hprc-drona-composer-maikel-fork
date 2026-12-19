@@ -23,6 +23,7 @@ its share. How to switch it on and change the limits is in the website docs, *In
 | `memory_mb` | Memory in use by all processes together, without program files. Memory that forked processes share counts once | Stopped |
 | `cores` | CPU affinity | The processes share the cores |
 | `address_space_mb` | Reserved memory, per process (`RLIMIT_AS`); a safety net for a script that fills memory between two checks | The program gets an out-of-memory error |
+| `output_mb` | Standard and error output together, counted by the web worker that reads it, so also without the guard | Stopped |
 
 ## Detached processes
 
@@ -82,7 +83,7 @@ submits it.
 - It guards against scripts that run away, not against a user who wants to get around it: the guard runs as the user.
 - If the guard itself is killed with `kill -9`, the script ends, but a detached process can live on.
 - A process that hangs on storage can't be killed until the storage answers. The web worker doesn't wait for it.
-- No limit yet on the size of the output or on how many retrievers run at the same time.
-- Without Linux (a local install on macOS), only the run time is limited.
+- No limit yet on how many retrievers run at the same time.
+- Without Linux (a local install on macOS), only the run time and the output are limited.
 
 Tests: `tests/test_guard.py` (both ways to start it) and `tests/test_retriever_timeout.py` (without the guard).

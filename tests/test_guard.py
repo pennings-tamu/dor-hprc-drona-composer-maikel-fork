@@ -133,6 +133,13 @@ class GuardedRetrieverTest(unittest.TestCase):
         result, _ = self.run_script("head -c 3000000 /dev/zero | tr '\\0' x\n")
         self.assertEqual(len(result), 3000000)
 
+    def test_too_much_output(self):
+        token = sleep_token()
+        result, seconds = self.run_script(f"setsid sleep {token} & yes\n", output_mb=1)
+        self.assertEqual(result.message, "Stopped because it printed more than 1 MB of output")
+        self.assertLess(seconds, 3)
+        self.assertFalse(running(token))
+
     def test_output_closed_early(self):
         result, seconds = self.run_script("exec >&- 2>&-; sleep 12\n", run_time=1)
         self.assertEqual(result.status_code, 504)
