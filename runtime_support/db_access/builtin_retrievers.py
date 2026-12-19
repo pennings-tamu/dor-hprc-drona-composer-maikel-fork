@@ -350,6 +350,10 @@ def db_options(params: Dict[str, Any]) -> List[Dict[str, str]]:
         limit=limit_int,
         start_time_after=_bound(params, "start_time_after"),
         start_time_before=_bound(params, "start_time_before"),
+        # the saved form values are large: only read them when a template shows them
+        with_env_params=any(kind == "field" and data[0] == "env_params"
+                            for parts in (value_parts, label_parts, *(p for _, p in column_defs))
+                            for kind, data in parts),
     )
     if all_environments:
         records = list_all_records(**query)
