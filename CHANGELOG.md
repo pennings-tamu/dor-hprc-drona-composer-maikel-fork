@@ -30,6 +30,8 @@ says what environments can rely on and has its own changelog in [ENV_API_CHANGEL
   when they work again; an element that still shows older data says how old it is.
 - Processes that a retriever script leaves in the background are stopped when the script ends.
 - Importing environments: a git command that takes longer than 30 s is stopped, so that it can't block the app.
+- The Manage page asks less often: it stops checking for monitoring data when monitoring was not turned on, and the job
+  and node pickers stop asking Slurm when the jobs are done.
 
 ### Security
 - HTML from environments (`staticText` cards with `allowHtml`, `dynamicTable` columns with `html: true`) is now
